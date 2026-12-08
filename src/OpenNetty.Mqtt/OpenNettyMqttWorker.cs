@@ -325,37 +325,37 @@ public sealed class OpenNettyMqttWorker : IOpenNettyMqttWorker
                     var parameters = TryParseAsJsonArray(message.ConvertPayloadToString())
                         ?? throw new InvalidDataException(SR.GetResourceString(SR.ID0068));
 
-                    var data = parameters.Select(static scenario => new OpenNettyModels.Diagnostics.MemoryData()
-                    {
-                        Address = scenario?["address"]?["type"]?.GetValue<string>() switch
+                    List<OpenNettyModels.Diagnostics.MemoryData> data = [.. parameters.Select(static scenario =>
+                        new OpenNettyModels.Diagnostics.MemoryData()
                         {
-                            "nitoo" => OpenNettyAddress.FromNitooAddress(
-                                identifier: scenario?["address"]?["identifier"]?.GetValue<uint>()
-                                    ?? throw new InvalidDataException(SR.GetResourceString(SR.ID0068)),
-                                unit: scenario?["address"]?["unit"]?.GetValue<byte>()
-                                    ?? throw new InvalidDataException(SR.GetResourceString(SR.ID0068))),
+                            Address = scenario?["address"]?["type"]?.GetValue<string>() switch
+                            {
+                                "nitoo" => OpenNettyAddress.FromNitooAddress(
+                                    identifier: scenario?["address"]?["identifier"]?.GetValue<uint>()
+                                        ?? throw new InvalidDataException(SR.GetResourceString(SR.ID0068)),
+                                    unit: scenario?["address"]?["unit"]?.GetValue<byte>()
+                                        ?? throw new InvalidDataException(SR.GetResourceString(SR.ID0068))),
 
-                            _ => throw new InvalidDataException(SR.GetResourceString(SR.ID0068))
-                        },
+                                _ => throw new InvalidDataException(SR.GetResourceString(SR.ID0068))
+                            },
 
-                        FunctionCode = scenario?["function_code"]?.GetValue<byte>()
-                            ?? throw new InvalidDataException(SR.GetResourceString(SR.ID0068)),
+                            FunctionCode = scenario?["function_code"]?.GetValue<byte>()
+                                ?? throw new InvalidDataException(SR.GetResourceString(SR.ID0068)),
 
-                        Medium = scenario["medium"]?.GetValue<string>()?.ToLowerInvariant() switch
-                        {
-                            "bus"       => OpenNettyMedium.Bus,
-                            "infrared"  => OpenNettyMedium.Infrared,
-                            "powerline" => OpenNettyMedium.Powerline,
-                            "radio"     => OpenNettyMedium.Radio,
+                            Medium = scenario["medium"]?.GetValue<string>()?.ToLowerInvariant() switch
+                            {
+                                "bus"       => OpenNettyMedium.Bus,
+                                "infrared"  => OpenNettyMedium.Infrared,
+                                "powerline" => OpenNettyMedium.Powerline,
+                                "radio"     => OpenNettyMedium.Radio,
 
-                            _ => throw new InvalidDataException(SR.GetResourceString(SR.ID0068))
-                        }
-                    })
-                    .ToImmutableArray();
+                                _ => throw new InvalidDataException(SR.GetResourceString(SR.ID0068))
+                            }
+                        })];
 
                     await _controller.ResetMemoryDataAsync(endpoint, cancellationToken);
 
-                    for (var index = 0; index < data.Length; index++)
+                    for (var index = 0; index < data.Count; index++)
                     {
                         await _controller.AddMemoryDataAsync(endpoint, data[index], cancellationToken);
                     }
