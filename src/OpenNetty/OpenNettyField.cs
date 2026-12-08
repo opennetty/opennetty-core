@@ -35,7 +35,12 @@ public readonly struct OpenNettyField : IEquatable<OpenNettyField>
     /// </summary>
     /// <param name="value">The UTF-16 string containing the raw field.</param>
     /// <returns>The OpenNetty field corresponding to the specified <paramref name="value"/>.</returns>
-    public static OpenNettyField Parse(string value) => Parse(Encoding.ASCII.GetBytes(value));
+    public static OpenNettyField Parse(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+
+        return Parse(Encoding.ASCII.GetBytes(value));
+    }
 
     /// <summary>
     /// Parses an OpenNetty field from the specified <paramref name="buffer"/>.
@@ -59,7 +64,7 @@ public readonly struct OpenNettyField : IEquatable<OpenNettyField>
         do
         {
             // Try to read until the next '#' (that indicates the next parameter in the frame).
-            if (reader.TryReadTo(out ReadOnlySpan<byte> parameter, Separators.Hash, advancePastDelimiter: true))
+            if (reader.TryReadTo(out ReadOnlySequence<byte> parameter, Separators.Hash, advancePastDelimiter: true))
             {
                 // Ensure the next character is not a second '#', which is not valid in a parameter.
                 if (reader.IsNext(Separators.Hash, advancePast: false))
@@ -68,7 +73,7 @@ public readonly struct OpenNettyField : IEquatable<OpenNettyField>
                 }
 
                 builder ??= ImmutableArray.CreateBuilder<OpenNettyParameter>(initialCapacity: 1);
-                builder.Add(OpenNettyParameter.Parse(parameter));
+                builder.Add(OpenNettyParameter.Parse(in parameter));
 
                 // If '#' is not followed by any character, add an empty parameter.
                 if (reader.End)
@@ -81,7 +86,7 @@ public readonly struct OpenNettyField : IEquatable<OpenNettyField>
             else if (reader.TryReadTo(out parameter, Separators.Asterisk, advancePastDelimiter: true))
             {
                 builder ??= ImmutableArray.CreateBuilder<OpenNettyParameter>(initialCapacity: 1);
-                builder.Add(OpenNettyParameter.Parse(parameter));
+                builder.Add(OpenNettyParameter.Parse(in parameter));
             }
 
             // If no '#' or '*' can be found, this means there's no additional parameter:
@@ -89,9 +94,7 @@ public readonly struct OpenNettyField : IEquatable<OpenNettyField>
             else
             {
                 builder ??= ImmutableArray.CreateBuilder<OpenNettyParameter>(initialCapacity: 1);
-                builder.Add(OpenNettyParameter.Parse(reader.UnreadSequence.IsSingleSegment
-                    ? reader.UnreadSequence.FirstSpan
-                    : reader.UnreadSequence.ToArray()));
+                builder.Add(OpenNettyParameter.Parse(reader.UnreadSequence));
                 reader.AdvanceToEnd();
             }
         }

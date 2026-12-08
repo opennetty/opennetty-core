@@ -102,7 +102,7 @@ public sealed class OpenNettyFieldTests
     [Fact]
     public void Parse_NullString_ThrowsArgumentNullException()
     {
-        Assert.Throws<ArgumentNullException>(() => OpenNettyField.Parse((string) null!));
+        Assert.Throws<ArgumentNullException>("value", () => OpenNettyField.Parse((string) null!));
     }
 
     [Fact]
@@ -123,6 +123,24 @@ public sealed class OpenNettyFieldTests
         var field = OpenNettyField.Parse(in buffer);
 
         Assert.Equal(["1", "2", "3"], field.Parameters.Select(parameter => parameter.Value), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void Parse_MultiSegmentParameters_ReturnsCompleteValues()
+    {
+        var buffer = CreateSequence("1", "2#3", "4*5", "6");
+
+        var field = OpenNettyField.Parse(in buffer);
+
+        Assert.Equal(["12", "34", "56"], field.Parameters.Select(parameter => parameter.Value), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void Parse_InvalidMultiSegmentParameter_ThrowsArgumentException()
+    {
+        var buffer = CreateSequence("1", "a#2");
+
+        Assert.Throws<ArgumentException>("value", () => OpenNettyField.Parse(in buffer));
     }
 
     [Theory]

@@ -4,6 +4,7 @@
  * the license and the contributors participating to this project.
  */
 
+using System.Buffers;
 using System.Text;
 using Xunit;
 
@@ -69,9 +70,17 @@ public sealed class OpenNettyParameterTests
     [Fact]
     public void Parse_EmptyBuffer_ReturnsEmptyParameter()
     {
-        var parameter = OpenNettyParameter.Parse(ReadOnlySpan<byte>.Empty);
+        var parameter = OpenNettyParameter.Parse(ReadOnlyMemory<byte>.Empty);
 
         Assert.Equal(OpenNettyParameter.Empty, parameter);
+    }
+
+    [Fact]
+    public void Parse_ReadOnlyMemorySlice_ParsesOnlyTheSlice()
+    {
+        var buffer = new ReadOnlyMemory<byte>(Encoding.ASCII.GetBytes("a0012b"), 1, 4);
+
+        Assert.Equal("0012", OpenNettyParameter.Parse(buffer).Value);
     }
 
     [Theory]
@@ -102,6 +111,86 @@ public sealed class OpenNettyParameterTests
         var buffer = new byte[] { 0xFF };
 
         Assert.Throws<ArgumentException>("value", () => OpenNettyParameter.Parse(buffer));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("0")]
+    [InlineData("00123")]
+    public void Parse_String_ReturnsExpectedParameter(string value)
+    {
+        Assert.Equal(value, OpenNettyParameter.Parse(value).Value);
+    }
+
+    [Fact]
+    public void Parse_NullString_ThrowsArgumentNullException()
+    {
+        Assert.Throws<ArgumentNullException>("value", () => OpenNettyParameter.Parse((string) null!));
+    }
+
+    [Theory]
+    [InlineData("a")]
+    [InlineData("1#2")]
+    [InlineData("\u0661")]
+    [InlineData("\ud83d\ude00")]
+    public void Parse_InvalidString_ThrowsArgumentException(string value)
+    {
+        Assert.Throws<ArgumentException>("value", () => OpenNettyParameter.Parse(value));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("123")]
+    public void Parse_SingleSegmentSequence_ReturnsExpectedParameter(string value)
+    {
+        var buffer = new ReadOnlySequence<byte>(Encoding.ASCII.GetBytes(value));
+
+        Assert.Equal(value, OpenNettyParameter.Parse(in buffer).Value);
+    }
+
+    [Fact]
+    public void Parse_MultiSegmentSequence_ReturnsWholeParameter()
+    {
+        var buffer = CreateSequence("00", "", "123");
+
+        Assert.Equal("00123", OpenNettyParameter.Parse(in buffer).Value);
+    }
+
+    [Fact]
+    public void Parse_MultiSegmentSequenceSlice_ParsesOnlyTheSlice()
+    {
+        var buffer = CreateSequence("a00", "", "12b").Slice(1, 4);
+
+        Assert.Equal("0012", OpenNettyParameter.Parse(in buffer).Value);
+    }
+
+    [Fact]
+    public void Parse_EmptyMultiSegmentSequence_ReturnsEmptyParameter()
+    {
+        var buffer = CreateSequence("", "");
+
+        Assert.Equal(OpenNettyParameter.Empty, OpenNettyParameter.Parse(in buffer));
+    }
+
+    [Theory]
+    [InlineData("1", "a")]
+    [InlineData("1", "#")]
+    [InlineData("1", "\u00ff")]
+    public void Parse_InvalidMultiSegmentSequence_ThrowsArgumentException(string first, string second)
+    {
+        var buffer = CreateSequence(first, second);
+
+        Assert.Throws<ArgumentException>("value", () => OpenNettyParameter.Parse(in buffer));
+    }
+
+    [Fact]
+    public void Parse_NonAsciiByteInMultiSegmentSequence_ThrowsArgumentException()
+    {
+        var first = new MemorySegment(new byte[] { (byte) '1' });
+        var last = first.Append(new byte[] { 0xFF });
+        var buffer = new ReadOnlySequence<byte>(first, 0, last, last.Memory.Length);
+
+        Assert.Throws<ArgumentException>("value", () => OpenNettyParameter.Parse(in buffer));
     }
 
     [Fact]
@@ -189,5 +278,31 @@ public sealed class OpenNettyParameterTests
     public void ToString_DefaultParameter_ReturnsEmptyString()
     {
         Assert.Equal(string.Empty, default(OpenNettyParameter).ToString());
+    }
+
+    private static ReadOnlySequence<byte> CreateSequence(params string[] segments)
+    {
+        MemorySegment? first = null;
+        MemorySegment? last = null;
+
+        foreach (var segment in segments)
+        {
+            last = last is null ? first = new(Encoding.ASCII.GetBytes(segment)) : last.Append(Encoding.ASCII.GetBytes(segment));
+        }
+
+        return new ReadOnlySequence<byte>(first!, 0, last!, last!.Memory.Length);
+    }
+
+    private sealed class MemorySegment : ReadOnlySequenceSegment<byte>
+    {
+        public MemorySegment(ReadOnlyMemory<byte> memory) => Memory = memory;
+
+        public MemorySegment Append(ReadOnlyMemory<byte> memory)
+        {
+            var next = new MemorySegment(memory) { RunningIndex = RunningIndex + Memory.Length };
+            Next = next;
+
+            return next;
+        }
     }
 }

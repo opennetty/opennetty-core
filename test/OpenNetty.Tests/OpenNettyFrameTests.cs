@@ -148,7 +148,7 @@ public sealed class OpenNettyFrameTests
     [Fact]
     public void Parse_NullString_ThrowsArgumentNullException()
     {
-        Assert.Throws<ArgumentNullException>(() => OpenNettyFrame.Parse((string) null!));
+        Assert.Throws<ArgumentNullException>("value", () => OpenNettyFrame.Parse((string) null!));
     }
 
     [Fact]

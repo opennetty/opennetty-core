@@ -4,6 +4,7 @@
  * the license and the contributors participating to this project.
  */
 
+using System.Buffers;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Text;
@@ -52,11 +53,30 @@ public readonly struct OpenNettyParameter : IEquatable<OpenNettyParameter>
     public static readonly OpenNettyParameter Empty = new(string.Empty);
 
     /// <summary>
+    /// Parses an OpenNetty parameter from the specified <paramref name="value"/>.
+    /// </summary>
+    /// <param name="value">The UTF-16 string containing the raw parameter.</param>
+    /// <returns>The OpenNetty parameter corresponding to the specified <paramref name="value"/>.</returns>
+    public static OpenNettyParameter Parse(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+
+        return Parse(Encoding.ASCII.GetBytes(value));
+    }
+
+    /// <summary>
     /// Parses an OpenNetty parameter from the specified <paramref name="buffer"/>.
     /// </summary>
     /// <param name="buffer">The ASCII/UTF-8 buffer containing the raw parameter.</param>
     /// <returns>The OpenNetty parameter corresponding to the specified <paramref name="buffer"/>.</returns>
-    public static OpenNettyParameter Parse(ReadOnlySpan<byte> buffer)
+    public static OpenNettyParameter Parse(ReadOnlyMemory<byte> buffer) => Parse(new ReadOnlySequence<byte>(buffer));
+
+    /// <summary>
+    /// Parses an OpenNetty parameter from the specified <paramref name="buffer"/>.
+    /// </summary>
+    /// <param name="buffer">The ASCII/UTF-8 buffer containing the raw parameter.</param>
+    /// <returns>The OpenNetty parameter corresponding to the specified <paramref name="buffer"/>.</returns>
+    public static OpenNettyParameter Parse(in ReadOnlySequence<byte> buffer)
     {
         // Note: parameters can be omitted. In this case, they are represented as empty values.
         if (buffer.IsEmpty)
@@ -64,7 +84,7 @@ public readonly struct OpenNettyParameter : IEquatable<OpenNettyParameter>
             return Empty;
         }
 
-        return Encoding.ASCII.GetString(buffer);
+        return Encoding.ASCII.GetString(in buffer);
     }
 
     /// <inheritdoc/>

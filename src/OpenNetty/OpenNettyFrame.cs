@@ -35,7 +35,12 @@ public readonly struct OpenNettyFrame : IEquatable<OpenNettyFrame>
     /// </summary>
     /// <param name="value">The raw frame.</param>
     /// <returns>The OpenNetty frame corresponding to the specified <paramref name="value"/>.</returns>
-    public static OpenNettyFrame Parse(string value) => Parse(Encoding.ASCII.GetBytes(value));
+    public static OpenNettyFrame Parse(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+
+        return Parse(Encoding.ASCII.GetBytes(value));
+    }
 
     /// <summary>
     /// Parses an OpenNetty frame from the specified <paramref name="buffer"/>.
