@@ -568,7 +568,7 @@ public sealed class OpenNettyMessage : IEquatable<OpenNettyMessage>
             fields.Add(new OpenNettyField(values[index]));
         }
 
-        return CreateFromFrame(protocol, new OpenNettyFrame(fields.ToImmutableArray()));
+        return CreateFromFrame(protocol, new OpenNettyFrame([.. fields]));
     }
 
     /// <summary>
@@ -608,7 +608,7 @@ public sealed class OpenNettyMessage : IEquatable<OpenNettyMessage>
             fields.Add(new OpenNettyField(values[index]));
         }
 
-        return CreateFromFrame(protocol, new OpenNettyFrame(fields.ToImmutableArray()));
+        return CreateFromFrame(protocol, new OpenNettyFrame([.. fields]));
     }
 
     /// <inheritdoc/>

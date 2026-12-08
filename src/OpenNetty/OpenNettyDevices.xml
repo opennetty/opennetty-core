@@ -1888,6 +1888,36 @@
     </Unit>
   </Device>
 
+  <Device Id="e8285c03-c8f0-499b-ae1c-cd14a661e461" Series="MyHome Play" Protocol="Zigbee" Medium="Radio">
+    <Identity Brand="Legrand" Collection="Céliane" Model="67263">
+      <Description Culture="en" Value="Shutter switch" />
+      <Description Culture="fr" Value="Interrupteur de volet roulant" />
+    </Identity>
+
+    <Setting Name="Zigbee device type" Value="Router" />
+
+    <Unit Id="0">
+      <Capability Name="Firmware version" />
+      <Capability Name="Hardware version" />
+      <Capability Name="Outgoing communication" />
+    </Unit>
+
+    <Unit Id="1">
+      <Capability Name="Advanced shutter control" />
+      <Capability Name="Advanced shutter state" />
+      <Capability Name="Basic shutter control" />
+      <Capability Name="Basic shutter state" />
+      <Capability Name="Stop/up/down scenario event" />
+      <Capability Name="Zigbee binding" />
+
+      <Description Culture="en" Value="Buttons/output" />
+      <Description Culture="fr" Value="Boutons/sortie" />
+
+      <Setting Name="Home Assistant scenario device class" Value="button" />
+      <Setting Name="Home Assistant scenario icon" Value="mdi:gesture-tap-button" />
+    </Unit>
+  </Device>
+
   <Device Id="3b6dd5ae-6bdd-4285-9adf-32979665b089" Series="MyHome Play" Protocol="Zigbee" Medium="Radio">
     <Identity Brand="Legrand" Collection="Céliane" Model="67265">
       <Description Culture="en" Value="Wireless shutter control switch" />
