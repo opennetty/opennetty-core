@@ -82,21 +82,29 @@ Compiled binaries packaged as `.zip` archives can be found in the
 >   - ARM64: best suited for single-board computers that support 64-bit mode (for example, Raspberry Pi 3 and later models running a 64-bit version of Raspberry Pi OS).
 
 First, create a folder on the target machine to host all the files required by OpenNetty. Although OpenNetty can be
-deployed anywhere, a folder under `/usr/local/bin` (for example, `/usr/local/bin/opennetty`) is probably the best option.
+deployed anywhere, a folder under `/opt` (for example, `/opt/opennetty`) is probably the best option.
 
 The recommended way to deploy the daemon is to use an SSH/SFTP client (such as [Bitvise SSH Client](https://bitvise.com/ssh-client-download))
 and create the folder over SSH:
 
 ```bash
-sudo mkdir /usr/local/bin/opennetty
-sudo chmod 777 /usr/local/bin/opennetty
+sudo mkdir /opt/opennetty
+sudo chmod 777 /opt/opennetty
 ```
 
-Once the folder has been created, copy all the files contained in the `.zip` archive into `/usr/local/bin/opennetty`.
-You will also need to make the `opennetty-daemon` file executable:
+Once the folder has been created, copy all the files contained in the `.zip` archive into `/opt/opennetty`.
+
+Then, create a new `opennetty` group and user and tweak the permissions of the created artifacts accordingly:
 
 ```bash
-sudo chmod +x /usr/local/bin/opennetty/opennetty-daemon
+sudo groupadd --system opennetty
+sudo useradd --system --gid opennetty --home-dir /nonexistent --shell /usr/sbin/nologin opennetty
+sudo usermod -aG dialout opennetty
+
+sudo chown -R root:opennetty /opt/opennetty
+sudo chmod 750 /opt/opennetty
+sudo chmod 750 /opt/opennetty/opennetty-daemon
+sudo chmod 640 /opt/opennetty/appsettings.json
 ```
 
 ### Create the systemd service
@@ -115,11 +123,26 @@ After=network.target
 
 [Service]
 Type=notify
-User=root
-WorkingDirectory=/usr/local/bin/opennetty
-ExecStart=/usr/local/bin/opennetty/opennetty-daemon
+User=opennetty
+Group=opennetty
+SupplementaryGroups=dialout
+WorkingDirectory=/opt/opennetty
+ExecStart=/opt/opennetty/opennetty-daemon
 Restart=always
 RestartSec=5
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+UMask=0077
 
 [Install]
 WantedBy=multi-user.target
@@ -139,7 +162,11 @@ sudo systemctl enable opennetty
 
 The OpenNetty daemon relies on a configuration file to locate the OpenWebNet gateways and devices. To do so,
 create a new XML file named `configuration.xml` (**make sure to preserve the casing**) with the following content,
-then replace the server/port/username/password attributes with the values used by your MQTT broker:
+then replace the server/port/username/password attributes with the values used by your MQTT broker.
+
+```bash
+sudo nano /opt/opennetty/configuration.xml
+```
 
 ```xml
 <Configuration>
@@ -147,6 +174,10 @@ then replace the server/port/username/password attributes with the values used b
   <Mqtt Server="192.168.5.1" Port="1883" Username="opennetty" Password="koIiuhTFGtrdRkjLKhYGvgfFSDr" />
 
 </Configuration>
+```
+
+```bash
+sudo chmod 640 /opt/opennetty/configuration.xml
 ```
 
 > [!IMPORTANT]
@@ -171,7 +202,7 @@ then replace the server/port/username/password attributes with the values used b
 
 > [!TIP]
 > Instead of using a single configuration file, you can split the configuration into multiple files
-> and store them under the `/usr/local/bin/opennetty/configuration` directory. OpenNetty will
+> and store them under the `/opt/opennetty/configuration` directory. OpenNetty will
 > automatically load all the `.xml` files in this directory and merge their contents at runtime.
 
 ### If necessary, change the UI culture used in the MQTT discovery payloads
@@ -416,7 +447,7 @@ By default, OpenNetty uses `Information` as the log level. You can easily change
 file and restarting the daemon:
 
 ```bash
-sudo nano /usr/local/bin/opennetty/appsettings.json
+sudo nano /opt/opennetty/appsettings.json
 ```
 
 ```json
